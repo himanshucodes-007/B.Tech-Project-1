@@ -48,7 +48,7 @@ class Settings(BaseSettings):
 
     # AI / LLM
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     llm_api_key: str = ""
     gemini_api_key: str = ""

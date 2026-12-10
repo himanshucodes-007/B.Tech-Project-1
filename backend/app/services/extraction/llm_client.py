@@ -123,16 +123,25 @@ class LLMClient:
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(url, headers=headers, json=payload)
-                resp.raise_for_status()
+                if resp.status_code >= 400:
+                    try:
+                        err_msg = resp.json().get("error", {}).get("message") or resp.text[:300]
+                    except Exception:
+                        err_msg = resp.text[:300]
+                    raise LLMUnavailableError(f"Gemini HTTP {resp.status_code}: {err_msg}")
                 data = resp.json()
             candidates = data.get("candidates") or []
             if not candidates:
                 raise ValueError("Gemini returned no candidates.")
             parts = candidates[0].get("content", {}).get("parts", [])
-            text = "".join(str(p.get("text", "")) for p in parts).strip()
+            text = "".join(
+                str(p.get("text", "")) for p in parts if not p.get("thought")
+            ).strip()
             if not text:
                 raise ValueError("Gemini returned empty text.")
             return text
+        except LLMUnavailableError:
+            raise
         except Exception as exc:
             raise LLMUnavailableError(f"Gemini request failed: {exc}") from exc
 

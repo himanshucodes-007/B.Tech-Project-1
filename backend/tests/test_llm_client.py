@@ -23,14 +23,16 @@ def test_gemini_missing_key_raises_unavailable(monkeypatch):
 
 def test_gemini_uses_header_key_and_json_mime_type(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("LLM_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("LLM_MODEL", "gemini-3.5-flash-lite")
     monkeypatch.setenv("GEMINI_API_KEY", "test-fake-gemini-key")
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_API_KEY", "")
     get_settings.cache_clear()
 
     captured: dict = {}
 
     class FakeResponse:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 
@@ -39,7 +41,10 @@ def test_gemini_uses_header_key_and_json_mime_type(monkeypatch):
                 "candidates": [
                     {
                         "content": {
-                            "parts": [{"text": '{"metadata": {"patient_name": "Asha"}, "items": []}'}]
+                            "parts": [
+                                {"text": "internal thought", "thought": True},
+                                {"text": '{"metadata": {"patient_name": "Asha"}, "items": []}'},
+                            ]
                         }
                     }
                 ]
@@ -70,7 +75,7 @@ def test_gemini_uses_header_key_and_json_mime_type(monkeypatch):
         )
         assert result["metadata"]["patient_name"] == "Asha"
         assert "key=" not in captured["url"]
-        assert captured["url"].endswith("/models/gemini-2.5-flash:generateContent")
+        assert captured["url"].endswith("/models/gemini-3.5-flash-lite:generateContent")
         assert captured["headers"].get("x-goog-api-key") == "test-fake-gemini-key"
         assert captured["json"]["generationConfig"]["responseMimeType"] == "application/json"
     finally:

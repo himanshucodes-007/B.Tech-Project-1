@@ -100,7 +100,7 @@ flowchart LR
 | **Databases** | PostgreSQL 16 (structured records, FTS `tsvector`, audit logs) + Qdrant `v1.13.4` (vector embeddings) |
 | **Document & OCR** | PyMuPDF (`pymupdf`), OpenCV (`opencv-python-headless`), Tesseract OCR (`pytesseract`), Pillow |
 | **Analytics** | Pandas (`pandas`), deterministic unit conversion & chronological comparison engine |
-| **AI / Embeddings** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim local), configurable LLM (`gemini` `gemini-2.5-flash` default, `ollama`, `openai`, or `mock`) |
+| **AI / Embeddings** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim local), configurable LLM (`gemini` `gemini-3.5-flash-lite` default, `ollama`, `openai`, or `mock`) |
 
 ---
 
@@ -233,7 +233,7 @@ No API keys are hardcoded anywhere in the repository. Configure providers purely
 - **Google Gemini (default):**
   ```env
   LLM_PROVIDER=gemini
-  LLM_MODEL=gemini-2.5-flash
+  LLM_MODEL=gemini-3.5-flash-lite
   LLM_API_KEY=your_gemini_api_key
   ```
 - **Local Ollama:**
