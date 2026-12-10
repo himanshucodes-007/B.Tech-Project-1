@@ -100,7 +100,7 @@ flowchart LR
 | **Databases** | PostgreSQL 16 (structured records, FTS `tsvector`, audit logs) + Qdrant `v1.13.4` (vector embeddings) |
 | **Document & OCR** | PyMuPDF (`pymupdf`), OpenCV (`opencv-python-headless`), Tesseract OCR (`pytesseract`), Pillow |
 | **Analytics** | Pandas (`pandas`), deterministic unit conversion & chronological comparison engine |
-| **AI / Embeddings** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim local), configurable LLM (`ollama` `qwen2.5:7b` default, `openai`, `gemini`, or `mock`) |
+| **AI / Embeddings** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, 384-dim local), configurable LLM (`gemini` `gemini-2.5-flash` default, `ollama`, `openai`, or `mock`) |
 
 ---
 
@@ -230,18 +230,18 @@ Open `http://localhost:5173` in your browser.
 
 No API keys are hardcoded anywhere in the repository. Configure providers purely through `.env`:
 
-- **Local Ollama (default):**
+- **Google Gemini (default):**
+  ```env
+  LLM_PROVIDER=gemini
+  LLM_MODEL=gemini-2.5-flash
+  LLM_API_KEY=your_gemini_api_key
+  ```
+- **Local Ollama:**
   ```env
   LLM_PROVIDER=ollama
   LLM_MODEL=qwen2.5:7b
   LLM_BASE_URL=http://localhost:11434/v1
   LLM_API_KEY=
-  ```
-- **Google Gemini:**
-  ```env
-  LLM_PROVIDER=gemini
-  LLM_MODEL=gemini-2.5-flash
-  LLM_API_KEY=your_gemini_api_key
   ```
 - **OpenAI / OpenAI-Compatible APIs:**
   ```env

@@ -47,10 +47,15 @@ class Settings(BaseSettings):
     tesseract_cmd: str = ""
 
     # AI / LLM
-    llm_provider: str = "ollama"
-    llm_model: str = "qwen2.5:7b"
-    llm_base_url: str = "http://localhost:11434/v1"
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-2.5-flash"
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     llm_api_key: str = ""
+    gemini_api_key: str = ""
+
+    @property
+    def effective_llm_api_key(self) -> str:
+        return (self.llm_api_key or self.gemini_api_key or "").strip()
 
     # Embeddings
     embedding_model: str = "BAAI/bge-small-en-v1.5"

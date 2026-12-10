@@ -10,7 +10,7 @@ class LLMUnavailableError(RuntimeError):
 
 
 class LLMClient:
-    """Configurable LLM client supporting Ollama, OpenAI-compatible, Gemini, and mock modes."""
+    """Configurable LLM client supporting Gemini, OpenAI-compatible, Ollama, and mock modes."""
 
     def __init__(self) -> None:
         self.settings = get_settings()
@@ -41,8 +41,8 @@ class LLMClient:
         if provider in {"ollama", "openai"}:
             base = self.settings.llm_base_url.rstrip("/")
             headers = {"Content-Type": "application/json"}
-            if self.settings.llm_api_key:
-                headers["Authorization"] = f"Bearer {self.settings.llm_api_key}"
+            if self.settings.effective_llm_api_key:
+                headers["Authorization"] = f"Bearer {self.settings.effective_llm_api_key}"
             payload = {
                 "model": self.settings.llm_model,
                 "messages": [
@@ -51,24 +51,29 @@ class LLMClient:
                 ],
                 "temperature": 0.1,
             }
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(f"{base}/chat/completions", headers=headers, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-            return data["choices"][0]["message"]["content"]
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    resp = await client.post(f"{base}/chat/completions", headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                return data["choices"][0]["message"]["content"]
+            except Exception as exc:
+                raise LLMUnavailableError(f"LLM request failed: {exc}") from exc
+
         if provider == "gemini":
             return await self._call_gemini_raw(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 timeout=timeout,
+                json_mode=False,
             )
         raise LLMUnavailableError(f"Unsupported LLM_PROVIDER: {provider}")
 
     async def _call_openai_compatible(self, *, system_prompt: str, user_prompt: str, timeout: float) -> dict:
         base = self.settings.llm_base_url.rstrip("/")
         headers = {"Content-Type": "application/json"}
-        if self.settings.llm_api_key:
-            headers["Authorization"] = f"Bearer {self.settings.llm_api_key}"
+        if self.settings.effective_llm_api_key:
+            headers["Authorization"] = f"Bearer {self.settings.effective_llm_api_key}"
         payload = {
             "model": self.settings.llm_model,
             "messages": [
@@ -88,31 +93,55 @@ class LLMClient:
 
         return _extract_json_object(content)
 
-    async def _call_gemini_raw(self, *, system_prompt: str, user_prompt: str, timeout: float) -> str:
-        api_key = self.settings.llm_api_key
+    async def _call_gemini_raw(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        timeout: float,
+        json_mode: bool = False,
+    ) -> str:
+        api_key = self.settings.effective_llm_api_key
         if not api_key:
-            raise LLMUnavailableError("LLM_API_KEY is required for Gemini provider.")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.settings.llm_model}:generateContent?key={api_key}"
-        )
+            raise LLMUnavailableError("LLM_API_KEY (or GEMINI_API_KEY) is required for Gemini provider.")
+
+        model = self.settings.llm_model.strip()
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        gen_config: dict = {"temperature": 0.0 if json_mode else 0.1}
+        if json_mode:
+            gen_config["responseMimeType"] = "application/json"
+
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-            "generationConfig": {"temperature": 0.1},
+            "generationConfig": gen_config,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
         }
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(url, json=payload)
+                resp = await client.post(url, headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            candidates = data.get("candidates") or []
+            if not candidates:
+                raise ValueError("Gemini returned no candidates.")
+            parts = candidates[0].get("content", {}).get("parts", [])
+            text = "".join(str(p.get("text", "")) for p in parts).strip()
+            if not text:
+                raise ValueError("Gemini returned empty text.")
+            return text
         except Exception as exc:
             raise LLMUnavailableError(f"Gemini request failed: {exc}") from exc
 
     async def _call_gemini(self, *, system_prompt: str, user_prompt: str, timeout: float) -> dict:
         raw = await self._call_gemini_raw(
-            system_prompt=system_prompt, user_prompt=user_prompt, timeout=timeout
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            timeout=timeout,
+            json_mode=True,
         )
         return _extract_json_object(raw)
 

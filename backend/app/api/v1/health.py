@@ -62,10 +62,22 @@ def health_check(db: Session = Depends(get_db)) -> HealthResponse:
         )
 
     # 4. LLM config visibility (does not call external APIs on health check)
-    services["llm_provider"] = ServiceStatus(
-        status="configured",
-        detail=f"{settings.llm_provider}:{settings.llm_model}",
-    )
+    provider = settings.llm_provider.lower().strip()
+    if provider == "gemini" and not settings.effective_llm_api_key:
+        services["llm_provider"] = ServiceStatus(
+            status="not_configured",
+            detail="Set LLM_API_KEY (or GEMINI_API_KEY) in .env for Gemini API.",
+        )
+    elif provider == "openai" and not settings.effective_llm_api_key:
+        services["llm_provider"] = ServiceStatus(
+            status="not_configured",
+            detail="Set LLM_API_KEY in .env for OpenAI provider.",
+        )
+    else:
+        services["llm_provider"] = ServiceStatus(
+            status="configured",
+            detail=f"{settings.llm_provider}:{settings.llm_model}",
+        )
 
     overall = (
         "healthy"
